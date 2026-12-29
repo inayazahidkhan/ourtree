@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Rex &amp; Inaya</title>
+<meta name="claude:search" content="A glowing 3D blossom tree that grows with the days a couple has loved each other. Drag to turn it, zoom, and tap the count to see hours and seconds. Soft blush and gold on midnight, with special effects on important days.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{height:100%;margin:0}
+body{background:#0e0c18;color:#fbeee6;font-family:"Cormorant Garamond",Georgia,serif;text-align:center;overflow:hidden}
+canvas{position:fixed;inset:0;touch-action:none}
+header,footer{position:fixed;left:0;right:0;padding:0 16px;pointer-events:none}
+header{top:calc(env(safe-area-inset-top,0px) + 20px)}
+footer{bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+h1{font-weight:400;font-size:clamp(28px,7vw,44px);margin:0;opacity:0;transition:opacity 3s}
+p{margin:2px 0;font-size:18px;color:#c9bfd4}
+button{pointer-events:auto;background:none;border:0;color:#fbeee6;font:inherit;cursor:pointer}
+button:focus-visible{outline:1px solid #e8cc97}
+#n{font-size:clamp(46px,12vw,68px);line-height:1;font-variant-numeric:lining-nums}
+#msg{color:#e8cc97;font-style:italic}
+small{font-size:15px;color:#958ba6}
+#music{font-size:16px;color:#e8cc97}
+</style></head><body>
+<header><h1 id="names"></h1><p id="msg"></p></header>
+<footer><button id="count" aria-label="Show hours, minutes and seconds"><span id="n"></span></button>
+<p id="label"></p><p id="time" hidden></p><p id="next"></p>
+<button id="music" hidden>Play music</button><br><small id="sign"></small></footer>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+const CONFIG={
+ names:"Rex & Inaya", start:"2026-04-12", label:"days of us",
+ sign:"From Inaya, with love", music:"music.mp3",
+ anniversary:"Another year of us",
+ // add your own: {date:"MM-DD", message:"...", effect:"petals|fireflies|fireworks|hearts"}
+ extraDays:[
+  {date:"04-12",message:"Happy friendship anniversary",soon:"Our friendship anniversary",effect:"fireflies"},
+  {date:"01-15",message:"Happy birthday, Inaya",soon:"Inaya’s birthday",effect:"lanterns"},
+  {date:"09-02",message:"Happy birthday, Rex",soon:"Rex’s birthday",effect:"lanterns"}
+ ]
+};
+const $=id=>document.getElementById(id);
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const test=new URLSearchParams(location.search).get('date')||location.hash.slice(1);
+const today=()=>/^\d{4}-\d\d-\d\d$/.test(test)?parse(test):new Date();
+const start=parse(CONFIG.start);
+const daysAt=d=>Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/864e5);
+function events(d){
+ const n=daysAt(d),m=d.getMonth()+1,day=d.getDate(),out=[];
+ if(n<=0)return out;
+ if(m===5&&day===8)out.push({message:CONFIG.anniversary,effect:'fireworks'});
+ else if(day===8)out.push({message:"Our monthly day",effect:'petals'});
+ if(n%100===0)out.push({message:n+" days of us",effect:'fireflies'});
+ if(m===2&&day===14)out.push({message:"Happy Valentine’s Day",effect:'hearts'});
+ const md=String(m).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+ return out.concat(CONFIG.extraDays.filter(e=>e.date===md));
+}
+const now=today(),total=Math.max(0,daysAt(now)),ev=events(now),has=e=>ev.some(x=>x.effect===e);
+$('names').textContent=CONFIG.names;$('label').textContent=CONFIG.label;
+{const since=new Date(2026,4,8);if(now>=since){
+ let m=(now.getFullYear()-2026)*12+now.getMonth()-4;if(now.getDate()<8)m--;
+ const d=daysAt(now)-daysAt(new Date(2026,4+m,8)),w=(n,u)=>n?n+' '+u+(n>1?'s':''):'';
+ const span=[w(Math.floor(m/12),'year'),w(m%12,'month'),w(d,'day')].filter(Boolean).join(', ')||'today';
+ const line=document.createElement('p');line.textContent=span==='today'?'In a relationship from today':'In a relationship for '+span;$('label').after(line)}}$('sign').textContent=CONFIG.sign;
+$('n').textContent=total;$('msg').textContent=ev.map(e=>e.message).join(" · ");
+for(let i=1;i<400;i++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i),e=events(d);
+ if(e.length){$('next').textContent=(e[0].soon||e[0].message)+(i===1?" is tomorrow":" in "+i+" days");break}}
+$('count').onclick=()=>{$('time').hidden=!$('time').hidden;tick()};
+function tick(){const t=new Date(),p=v=>String(v).padStart(2,'0');$('time').textContent=`and ${p(t.getHours())} hours ${p(t.getMinutes())} minutes ${p(t.getSeconds())} seconds`;if(daysAt(today())!==daysAt(now))location.reload()}
+setInterval(tick,1000);
+const audio=new Audio();audio.loop=true;audio.oncanplay=()=>$('music').hidden=false;audio.src=CONFIG.music;
+$('music').onclick=()=>{if(audio.paused){audio.play();$('music').textContent="Pause music"}else{audio.pause();$('music').textContent="Play music"}};
+
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setClearColor(0x0e0c18);
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,1,5000),tree=new THREE.Group();scene.add(tree);
+const composer=new THREE.EffectComposer(renderer);composer.addPass(new THREE.RenderPass(scene,cam));
+composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.85,.6,.15));
+let seed=11;const R=()=>(seed=seed*16807%2147483647)/2147483647,V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const branches=[],tips=[],bark=new THREE.MeshBasicMaterial({color:0x8d7590});
+(function grow(p,th,ph,len,k){
+ const q=p.clone().add(V(Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph)).multiplyScalar(len));
+ const mid=p.clone().lerp(q,.5).add(V((R()-.5)*len*.35,len*.08,(R()-.5)*len*.35));
+ const g=new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p,mid,q),10,Math.max(.5,7*Math.pow(.55,k)),6);
+ tree.add(new THREE.Mesh(g,bark));branches.push({g,k,count:g.index.count});
+ if(k<4){const o=R()*6.28;for(let i=0;i<3;i++)grow(q,Math.min(th*.5+.5+R()*.35,1.45),o+i*2.09,len*.77,k+1)}
+ if(k>=3)tips.push(q);
+})(V(0,0,0),0,0,108,0);
+
+function sprite(draw){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');draw(g);return new THREE.CanvasTexture(c)}
+const orb=sprite(g=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.35,'rgba(255,255,255,.7)');r.addColorStop(1,'transparent');g.fillStyle=r;g.fillRect(0,0,64,64)});
+const heart=sprite(g=>{g.fillStyle='#fff';g.font='56px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('♥',32,34)});
+const flower=sprite(g=>{g.fillStyle='#fff';for(let i=0;i<5;i++){const a=i*Math.PI*2/5-Math.PI/2;g.beginPath();g.ellipse(32+Math.cos(a)*15,32+Math.sin(a)*15,15,10,a,0,7);g.fill()}g.fillStyle='#e8b45a';g.beginPath();g.arc(32,32,7,0,7);g.fill()});
+function points(list,size,color,map=orb){
+ const g=new THREE.BufferGeometry().setFromPoints(list);
+ const o=new THREE.Points(g,new THREE.PointsMaterial({size,color,map,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+ o.frustumCulled=false;tree.add(o);return o;
+}
+const around=(c,s)=>V(c.x+(R()-.5)*s,c.y+(R()-.5)*s,c.z+(R()-.5)*s);
+// one blossom per day; beyond the crown's capacity, the oldest become stars
+const CROWN=1600,onTree=Math.min(total+1,CROWN),bloom=[[],[],[]];
+for(let i=0;i<onTree;i++)bloom[i%20<11?0:i%20<17?1:2].push(around(tips[(i*37)%tips.length],46));
+const colors=has('hearts')?[0xd9445f,0xf06a80,0xe8cc97]:[0xf6a9c2,0xfbeee6,0xe8cc97];
+const blossoms=bloom.map((l,i)=>points(l,15,colors[i],flower));
+// leaves and small decorative flowers (the day blossoms are the larger ones)
+const leaf=sprite(g=>{g.fillStyle='#fff';g.beginPath();g.moveTo(8,56);g.quadraticCurveTo(10,12,56,8);g.quadraticCurveTo(52,54,8,56);g.fill();g.strokeStyle='#999';g.lineWidth=3;g.beginPath();g.moveTo(8,56);g.lineTo(46,18);g.stroke()});
+const scatter=(n,s)=>Array.from({length:n},(_,i)=>around(tips[i%tips.length],s));
+[0x3f7a5c,0x6a9a6e].forEach(c=>blossoms.push(points(scatter(650,58),12,c,leaf)));
+colors.forEach(c=>blossoms.push(points(scatter(150,52),9,c,flower)));
+const sky=n=>Array.from({length:n},()=>V((R()-.5)*1400,R()*800-100,(R()-.5)*1400));
+points(sky(250+Math.min(Math.max(total-CROWN,0),2500)),4,0x9d93b8);
+const years=now.getFullYear()-start.getFullYear()-(now<new Date(now.getFullYear(),4,8)?1:0);
+for(let i=0;i<years;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(30+i*9,.6,6,80),new THREE.MeshBasicMaterial({color:0xe8cc97}));r.rotation.x=Math.PI/2;r.position.y=12+i*4;tree.add(r)}
+
+const drift=[];
+function fall(n,size,color,speed,map){const o=points(Array.from({length:n},()=>V((R()-.5)*460,R()*400,(R()-.5)*460)),size,color,map);drift.push({o,speed})}
+fall(has('petals')?500:40,6,0xf6c1d0,-18);
+if(has('fireflies'))fall(220,7,0xd8f08a,16);
+if(has('hearts'))fall(120,14,0xf06a80,14,heart);
+if(has('lanterns'))fall(60,24,0xffa24d,16);
+const bursts=[];
+if(has('fireworks'))for(let b=0;b<5;b++){
+ const dirs=Array.from({length:140},()=>V(R()-.5,R()-.5,R()-.5).normalize().multiplyScalar(60+R()*20));
+ const o=points(dirs,7,[0xe8cc97,0xf6a9c2,0xfbeee6][b%3]);o.position.set((R()-.5)*360,260+R()*120,(R()-.5)*200);bursts.push({o,off:b*.7})}
+
+// two lights, one gold and one pink, circling up the tree together
+const pair=[0xe8cc97,0xff8fb8].map(c=>({head:points([V(0,0,0)],30,c),tail:points(Array.from({length:60},()=>V(0,0,0)),9,c)}));
+function dance(time){pair.forEach((l,j)=>{for(const[o,n]of[[l.head,1],[l.tail,60]]){const a=o.geometry.attributes.position;
+ for(let i=0;i<n;i++){const u=(((time*.06-i*.003)%1)+1)%1,q=u*Math.PI*6+j*Math.PI,r=170-110*u;a.setXYZ(i,Math.cos(q)*r,u*330,Math.sin(q)*r)}a.needsUpdate=true}})}
+
+let angle=.4,dist=1,drag=null,pinch=0;const pts=new Map(),el=renderer.domElement;
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);drag=e.clientX;pinch=0};
+el.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e);
+ if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch)zoom(pinch/d);pinch=d}
+ else{angle+=(e.clientX-drag)*.008;drag=e.clientX}};
+el.onpointerup=el.onpointercancel=e=>{pts.delete(e.pointerId);const l=[...pts.values()][0];drag=l?l.clientX:null;pinch=0};
+const zoom=f=>dist=Math.min(2,Math.max(.5,dist*f));
+el.addEventListener('wheel',e=>{e.preventDefault();zoom(1+e.deltaY*.001)},{passive:false});
+function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);composer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const full=.4+.6*Math.min(total/365,1),clock=new THREE.Clock();let t=0;
+(function loop(){
+ requestAnimationFrame(loop);
+ const dt=Math.min(clock.getDelta(),.05);t+=dt;
+ const p=still?1:Math.min(t/6,1);
+ for(const b of branches){const f=Math.min(Math.max(p*7-b.k,0),1);b.g.setDrawRange(0,Math.floor(b.count*f/36)*36)}
+ for(const o of blossoms)o.material.opacity=Math.min(Math.max(p*4-3,0),1)*.9;
+ if(p>.7)$('names').style.opacity=1;
+ tree.scale.setScalar(full);
+ dance(still?9:t);
+ if(!still){if(drag===null)angle+=dt*.12;
+  for(const{o,speed}of drift){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){a.setY(i,((a.getY(i)+speed*dt)%400+400)%400);a.setX(i,a.getX(i)+Math.sin(t+i)*dt*6)}a.needsUpdate=true}}
+ for(const{o,off}of bursts){const q=still?.5:((t+off)%3.5)/3.5;o.scale.setScalar(.1+Math.sqrt(q)*1.2);o.material.opacity=1-q}
+ tree.rotation.y=angle;
+ const d=Math.max(720,520/cam.aspect)*dist;cam.position.set(0,190,d);cam.lookAt(0,150,0);
+ composer.render();
+})();
+</script></body></html>
